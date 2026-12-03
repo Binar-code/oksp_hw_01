@@ -17,6 +17,7 @@ docker compose up -d app
 Схема создаётся при наполнении. Интерфейс: http://localhost:8080.
 Пользователь `demo / demo`, сотрудник `staff / demo`.
 В `.env`: `APP_PORT=8080` - порт, `POSTGRES_PASSWORD=changeme` - пароль БД.
+`DB_CONNECTION_LIMIT=10` ограничивает число соединений с БД на процесс.
 
 `app/` - сервис, SQL и интерфейс, `scripts/` - наполнение и замеры, `tests/` - тесты, `docker/` - Dockerfile.
 
@@ -47,6 +48,29 @@ docker compose exec -T app python -m scripts.compare --output report_data/
 | work | 3000 | 10 | 50000 | 150000 |
 
 Пустая БД: `docker compose run --rm app python -m app.db --reset` при остановленном приложении. Вход доступен после наполнения. Полное удаление данных: `docker compose down -v`. Обновление кода: `docker compose up -d --build`.
+
+## Нагрузочное испытание
+
+В первом терминале выберите сценарий k6. Число задаёт запросы в секунду, по умолчанию ступень длится 30 с. Перед запуском скрипт восстанавливает наполнение `work` и перезапускает приложение. Итоги JSON и замеры CSV сохраняются в `report_data/dz2/runs/`.
+
+```sh
+python3 load/run_step.py mixed 2
+python3 load/run_step.py summary 2
+```
+
+Для проверки шести операций на наполнении `work` запустите `docker compose run --rm k6 run /load/tests/smoke.test.js`.
+
+Запустите cAdvisor перед замером. Панель доступна на порту 28080.
+
+```sh
+docker compose -f compose.yaml -f compose.monitoring.yaml up -d cadvisor
+```
+
+Во втором терминале во время ступени `summary` снимите профиль приложения.
+
+```sh
+docker compose exec -T app py-spy record --pid 1 --duration 15 --nonblocking --output /app/report_data/dz2/summary-profile.svg
+```
 
 ## API
 

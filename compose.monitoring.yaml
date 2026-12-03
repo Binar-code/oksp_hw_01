@@ -1,0 +1,17 @@
+services:
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.5
+    profiles: ["monitoring"]
+    privileged: true
+    ports:
+      - "127.0.0.1:${PORT_CADVISOR:-28080}:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - "${DOCKER_SOCKET:-${HOME}/.docker/run/docker.sock}:/var/run/docker.sock:ro"
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=1s
+      - --allow_dynamic_housekeeping=false
+      - --containerd=/rootfs/run/containerd/containerd.sock

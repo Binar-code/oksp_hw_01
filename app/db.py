@@ -4,11 +4,16 @@ import time
 from pathlib import Path
 
 import psycopg
-from fastapi import Request
+from anyio import CapacityLimiter
+from fastapi import Depends, Request
 from psycopg import sql
 from psycopg.rows import dict_row
 
 SCHEMA = os.environ.get('DB_SCHEMA', 'yaroslav_dementev')
+DB_CONNECTION_LIMIT = int(os.environ.get('DB_CONNECTION_LIMIT', '10'))
+if DB_CONNECTION_LIMIT < 1:
+    raise ValueError('DB_CONNECTION_LIMIT must be greater than zero')
+db_slots = CapacityLimiter(DB_CONNECTION_LIMIT)
 
 
 def connect(schema=SCHEMA):
@@ -29,7 +34,12 @@ class MeasuredDB:
             self.timing['queries'] += 1
 
 
-def get_db(request: Request):
+async def connection_slot():
+    async with db_slots:
+        yield
+
+
+def get_db(request: Request, _slot=Depends(connection_slot)):
     with connect() as conn:
         yield MeasuredDB(conn, request.state.timing)
 

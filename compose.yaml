@@ -17,6 +17,8 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+    cap_add:
+      - SYS_PTRACE
     volumes:
       - ./report_data:/app/report_data
     ports:
@@ -26,8 +28,16 @@ services:
       PGDATABASE: yaroslav_dementev
       PGUSER: yaroslav_dementev
       PGPASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      DB_CONNECTION_LIMIT: ${DB_CONNECTION_LIMIT:-10}
     depends_on:
       db:
         condition: service_healthy
+  k6:
+    image: grafana/k6:0.55.0
+    profiles: ["load"]
+    volumes:
+      - ./load:/load:ro
+      - ./report_data:/results
+    network_mode: "service:app"
 volumes:
   postgres_data:
